@@ -1,0 +1,596 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes">
+    <title>杭州城财会赢个税计算器</title>
+    <script src="https://cdn.sheetjs.com/xlsx-0.20.2/package/dist/xlsx.full.min.js"></script>
+    <style>
+        * { box-sizing: border-box; font-family: system-ui, 'Segoe UI', '微软雅黑', 'PingFang SC', Roboto, sans-serif; }
+        body { background: #f0f7ff; margin: 0; padding: 24px 20px; color: #1e2a3a; }
+        .container { max-width: 100%; margin: 0 auto; }
+        .header { text-align: center; margin-bottom: 28px; }
+        .header h1 { font-size: 2.2rem; background: linear-gradient(135deg, #1e3c72, #2b6e9e); background-clip: text; -webkit-background-clip: text; color: transparent; margin: 0 0 8px 0; letter-spacing: 1px; }
+        .header p { color: #2c5a7a; font-size: 1rem; border-bottom: 2px solid #bdd4e7; display: inline-block; padding-bottom: 6px; }
+        .toolbar { background: white; border-radius: 28px; padding: 20px 28px; margin-bottom: 30px; box-shadow: 0 8px 20px rgba(0,0,0,0.05); display: flex; flex-wrap: wrap; gap: 18px; align-items: center; justify-content: space-between; }
+        .btn-group { display: flex; gap: 15px; flex-wrap: wrap; }
+        .btn { background: #f0f4f9; border: none; padding: 10px 22px; border-radius: 40px; font-size: 0.9rem; font-weight: 500; cursor: pointer; transition: all 0.2s; color: #1e4663; display: inline-flex; align-items: center; gap: 6px; }
+        .btn-primary { background: #1e6f3f; color: white; box-shadow: 0 4px 8px rgba(30,111,63,0.2); }
+        .btn-primary:hover { background: #0f5a34; transform: translateY(-1px); }
+        .btn-outline { border: 1px solid #b9cfec; background: white; }
+        .btn-outline:hover { background: #e6f0fa; border-color: #6d9bc5; }
+        .upload-label { background: #eef2fc; padding: 10px 22px; border-radius: 40px; cursor: pointer; font-weight: 500; transition: 0.2s; display: inline-block; }
+        .upload-label:hover { background: #dfe8f3; }
+        input[type="file"] { display: none; }
+        .data-section { background: white; border-radius: 28px; padding: 6px 0 20px 0; box-shadow: 0 12px 28px rgba(0,0,0,0.08); overflow-x: auto; }
+        .section-title { font-size: 1.3rem; font-weight: 600; padding: 18px 24px 8px 24px; color: #1f4e79; display: flex; align-items: center; gap: 12px; flex-wrap: wrap; justify-content: space-between; }
+        .table-wrapper { overflow-x: auto; padding: 0 16px 8px 16px; width: 100%; }
+        .data-table { border-collapse: collapse; font-size: 0.8rem; width: 100%; min-width: 1550px; }
+        .data-table th, .data-table td { border: 1px solid #dce5ef; padding: 8px 4px; text-align: center; vertical-align: middle; background-color: white; white-space: nowrap; }
+        .data-table th { background: #e9f2fa; font-weight: 600; color: #1f4e6e; font-size: 0.75rem; position: sticky; top: 0; }
+        .data-table input, .data-table select { width: auto; min-width: 70px; padding: 4px 3px; border-radius: 8px; border: 1px solid #cbdde9; text-align: center; font-size: 0.75rem; }
+        .data-table .check-input { width: auto; transform: scale(1.1); cursor: pointer; margin: 0; }
+        .badge-tax { background: #eef2e6; color: #2c6e2c; font-weight: bold; border-radius: 20px; padding: 4px 8px; font-size: 0.75rem; display: inline-block; }
+        .action-icons { cursor: pointer; margin: 0 3px; font-weight: bold; color: #c7452c; background: #ffeee8; padding: 4px 8px; border-radius: 20px; font-size: 0.7rem; }
+        input:disabled { background-color: #f5f5f5; color: #999; cursor: not-allowed; }
+        .note-text { font-size: 0.85rem; color: #2c6288; background: #eef3fc; padding: 6px 16px; border-radius: 20px; display: inline-block; }
+        .table-footer-bar { display: flex; justify-content: space-between; align-items: center; margin: 16px 24px 0 24px; padding-top: 8px; border-top: 1px solid #e2e8f0; }
+        .btn-export { background: #1e6f3f; color: white; border: none; padding: 8px 24px; border-radius: 40px; font-size: 0.9rem; font-weight: 500; cursor: pointer; transition: all 0.2s; display: inline-flex; align-items: center; gap: 6px; }
+        .btn-export:hover { background: #0f5a34; transform: translateY(-1px); }
+    </style>
+</head>
+<body>
+<div class="container">
+    <div class="header">
+        <h1>📊 杭州城财会赢个税计算器</h1>
+        <p>精准个税 · 一键计算 · 支持累计预扣</p>
+    </div>
+
+    <div class="toolbar">
+        <div class="btn-group">
+            <button class="btn btn-outline" id="downloadTemplateBtn">📥 下载模板表格</button>
+            <label class="upload-label" for="uploadExcel">📂 上传填好的表格</label>
+            <input type="file" id="uploadExcel" accept=".xlsx, .xls, .csv">
+        </div>
+    </div>
+
+    <div class="data-section">
+        <div class="section-title">
+            <span>🧾 员工个税明细表 (可编辑，实时重算)</span>
+            <button class="btn btn-primary" id="addNewRowBtn" style="padding:6px 18px;">➕ 新增人员</button>
+        </div>
+        <div class="table-wrapper">
+            <table class="data-table" id="employeeTable">
+                <thead id="tableHeader"></thead>
+                <tbody id="tableBody"></tbody>
+            </table>
+        </div>
+        <!-- 表格底部：左侧说明文字 + 右侧导出按钮 -->
+        <div class="table-footer-bar">
+            <span class="note-text">仅计算工资所得部分</span>
+            <button class="btn-export" id="exportResultBtn">💾 导出计算结果 (Excel)</button>
+        </div>
+    </div>
+    <footer></footer>
+</div>
+
+<script>
+    // ---------- 年度累计税率表 (七档) ----------
+    const ANNUAL_TAX_BRACKETS = [
+        { upper: 36000, rate: 0.03, deduct: 0 },
+        { upper: 144000, rate: 0.10, deduct: 2520 },
+        { upper: 300000, rate: 0.20, deduct: 16920 },
+        { upper: 420000, rate: 0.25, deduct: 31920 },
+        { upper: 660000, rate: 0.30, deduct: 52920 },
+        { upper: 960000, rate: 0.35, deduct: 85920 },
+        { upper: Infinity, rate: 0.45, deduct: 181920 }
+    ];
+    
+    // 月度税率表 (用于速算个人所得税参考)
+    const MONTHLY_TAX_BRACKETS = [
+        { upper: 3000, rate: 0.03, deduct: 0 },
+        { upper: 12000, rate: 0.10, deduct: 210 },
+        { upper: 25000, rate: 0.20, deduct: 1410 },
+        { upper: 35000, rate: 0.25, deduct: 2660 },
+        { upper: 55000, rate: 0.30, deduct: 4410 },
+        { upper: 80000, rate: 0.35, deduct: 7160 },
+        { upper: Infinity, rate: 0.45, deduct: 15160 }
+    ];
+    
+    function calcAnnualTax(accumulatedTaxableIncome) {
+        if (accumulatedTaxableIncome <= 0) return 0;
+        for (let bracket of ANNUAL_TAX_BRACKETS) {
+            if (accumulatedTaxableIncome <= bracket.upper) {
+                return accumulatedTaxableIncome * bracket.rate - bracket.deduct;
+            }
+        }
+        return 0;
+    }
+    
+    function calcMonthlyQuickTax(monthlyTaxableIncome) {
+        if (monthlyTaxableIncome <= 0) return 0;
+        for (let bracket of MONTHLY_TAX_BRACKETS) {
+            if (monthlyTaxableIncome <= bracket.upper) {
+                return monthlyTaxableIncome * bracket.rate - bracket.deduct;
+            }
+        }
+        return 0;
+    }
+    
+    // 计算专项附加合计(月)
+    function computeSpecialDeduction(row) {
+        let total = 0;
+        if (row.hasChildEdu === true && row.childCount && row.childCount > 0) {
+            total += row.childCount * 2000;
+        }
+        if (row.hasSupportElder === true) {
+            total += row.isOnlyChild === true ? 3000 : 1500;
+        }
+        if (row.hasHousingLoan === true) {
+            total += 1000;
+        } else if (row.hasHousingRent === true) {
+            total += 1500;
+        }
+        if (row.hasDegreeEdu === true) total += 400;
+        if (row.hasCertificateEdu === true) total += 300;
+        total += (row.otherDeduction || 0);
+        return total;
+    }
+    
+    // 保留两位小数工具函数
+    function toTwoDecimals(num) {
+        return Math.round(num * 100) / 100;
+    }
+    
+    // 核心计算：全年预测分摊法
+    function calculateTaxForEmployee(row) {
+        const specialMonth = computeSpecialDeduction(row);
+        row.specialDeductionMonth = toTwoDecimals(specialMonth);
+        
+        const monthlyTaxable = (row.monthSalary || 0) - (row.monthSocialInsurance || 0) - specialMonth - 5000;
+        row.monthlyQuickTax = toTwoDecimals(Math.max(0, calcMonthlyQuickTax(monthlyTaxable)));
+        
+        const currentMonth = (row.month && row.month >= 1 && row.month <= 12) ? row.month : 1;
+        const remainingMonths = 12 - (currentMonth - 1);
+        
+        const totalYearSalary = (row.accumulatedIncome || 0) + (row.monthSalary || 0) * remainingMonths;
+        const totalYearSocial = (row.accumulatedSocial || 0) + (row.monthSocialInsurance || 0) * remainingMonths;
+        const totalYearSpecial = (row.accumulatedSpecial || 0) + specialMonth * remainingMonths;
+        const totalYearStandard = 5000 * 12;
+        
+        const annualTaxableIncome = totalYearSalary - totalYearSocial - totalYearSpecial - totalYearStandard;
+        const annualTax = calcAnnualTax(Math.max(0, annualTaxableIncome));
+        
+        const taxAlreadyPaid = row.accumulatedTaxPaid || 0;
+        const remainingTaxTotal = Math.max(0, annualTax - taxAlreadyPaid);
+        
+        row.currentMonthTaxFinal = toTwoDecimals(remainingMonths > 0 ? remainingTaxTotal / remainingMonths : 0);
+        return row;
+    }
+    
+    // ---------- 全局员工数据 ----------
+    let employeesData = [];
+    
+    function getDefaultEmployee(serial = 1) {
+        return {
+            id: Date.now() + Math.random(),
+            serialNo: serial.toString(),
+            company: '',
+            department: '',
+            empCode: '',
+            name: '',
+            month: 1,
+            monthSalary: 0,
+            monthSocialInsurance: 0,
+            hasChildEdu: false,
+            childCount: 0,
+            hasSupportElder: false,
+            isOnlyChild: false,
+            hasHousingLoan: false,
+            hasHousingRent: false,
+            hasDegreeEdu: false,
+            hasCertificateEdu: false,
+            otherDeduction: 0,
+            accumulatedIncome: 0,
+            accumulatedSocial: 0,
+            accumulatedSpecial: 0,
+            accumulatedTaxPaid: 0,
+            accumulatedOtherDeduction: 0,
+            specialDeductionMonth: 0,
+            monthlyQuickTax: 0,
+            currentMonthTaxFinal: 0
+        };
+    }
+    
+    // 从表格同步数据（使用精确列索引映射）
+    function syncDataFromTable() {
+        const tbody = document.getElementById('tableBody');
+        const rows = tbody.querySelectorAll('tr');
+        for (let i = 0; i < rows.length; i++) {
+            const rowEl = rows[i];
+            const idxAttr = rowEl.getAttribute('data-idx');
+            if (idxAttr === null) continue;
+            const idx = parseInt(idxAttr);
+            if (isNaN(idx) || idx >= employeesData.length) continue;
+            const emp = employeesData[idx];
+            const cells = rowEl.cells;
+            
+            const getInput = (col) => cells[col]?.querySelector('input:not([type="checkbox"])');
+            const getCheck = (col) => cells[col]?.querySelector('input[type="checkbox"]');
+            
+            emp.serialNo = getInput(0)?.value || (idx+1).toString();
+            emp.company = getInput(1)?.value || '';
+            emp.department = getInput(2)?.value || '';
+            emp.empCode = getInput(3)?.value || '';
+            emp.name = getInput(4)?.value || '';
+            let monthVal = parseFloat(getInput(5)?.value);
+            if (isNaN(monthVal)) monthVal = 1;
+            monthVal = Math.min(12, Math.max(1, monthVal));
+            emp.month = monthVal;
+            emp.monthSalary = toTwoDecimals(parseFloat(getInput(6)?.value) || 0);
+            emp.monthSocialInsurance = toTwoDecimals(parseFloat(getInput(7)?.value) || 0);
+            emp.hasChildEdu = getCheck(8)?.checked || false;
+            emp.childCount = parseInt(getInput(9)?.value) || 0;
+            emp.hasSupportElder = getCheck(10)?.checked || false;
+            emp.isOnlyChild = getCheck(11)?.checked || false;
+            emp.hasHousingLoan = getCheck(12)?.checked || false;
+            emp.hasHousingRent = getCheck(13)?.checked || false;
+            emp.hasDegreeEdu = getCheck(14)?.checked || false;
+            emp.hasCertificateEdu = getCheck(15)?.checked || false;
+            emp.otherDeduction = toTwoDecimals(parseFloat(getInput(16)?.value) || 0);
+            emp.accumulatedIncome = toTwoDecimals(parseFloat(getInput(19)?.value) || 0);
+            emp.accumulatedSocial = toTwoDecimals(parseFloat(getInput(20)?.value) || 0);
+            emp.accumulatedSpecial = toTwoDecimals(parseFloat(getInput(21)?.value) || 0);
+            emp.accumulatedTaxPaid = toTwoDecimals(parseFloat(getInput(22)?.value) || 0);
+            
+            calculateTaxForEmployee(emp);
+        }
+        renderTableBody(); // 刷新显示计算结果
+    }
+    
+    // 表头渲染
+    function renderHeader() {
+        const thead = document.getElementById('tableHeader');
+        thead.innerHTML = `
+            <tr style="background:#e0edf7;">
+                <th rowspan="2">序号</th><th rowspan="2">公司</th><th rowspan="2">部门</th><th rowspan="2">员工工号</th><th rowspan="2">姓名</th><th rowspan="2">月份</th>
+                <th rowspan="2">本月税前工资</th><th rowspan="2">本月社保</th>
+                <th colspan="2">子女教育（月）</th><th colspan="2">赡养老人（月）</th><th colspan="2">居住（月）</th><th colspan="2">继续教育（月）</th>
+                <th rowspan="2">其他合法扣除（月）</th>
+                <th rowspan="2">专项附加合计(月)</th><th rowspan="2">速算个人所得税(月)</th>
+                <th colspan="4">本年以前月份累计</th>
+                <th rowspan="2">本月应缴个人所得税(财)</th>
+                <th rowspan="2" style="min-width:55px">操作</th>
+                 </tr>
+            <tr style="background:#eef3fc;">
+                <th>满足子女教育</th><th>子女数量</th>
+                <th>有赡养老人</th><th>独生子女</th>
+                <th>住房贷款利息</th><th>杭州住房租金</th>
+                <th>继续教育学位(400/月)</th><th>证书(3600/年)</th>
+                <th>累计税前工资</th><th>累计社保</th><th>累计专项附加扣除</th><th>累计已缴税款</th>
+             </tr>
+        `;
+    }
+    
+    function renderTableBody() {
+        const tbody = document.getElementById('tableBody');
+        tbody.innerHTML = '';
+        employeesData.forEach((emp, idx) => {
+            const tr = tbody.insertRow();
+            tr.setAttribute('data-idx', idx);
+            const addCell = (html) => { const td = tr.insertCell(); td.innerHTML = html; return td; };
+            addCell(`<input type="text" value="${escapeHtml(emp.serialNo)}" style="width:55px">`);
+            addCell(`<input type="text" value="${escapeHtml(emp.company)}" style="width:85px">`);
+            addCell(`<input type="text" value="${escapeHtml(emp.department)}" style="width:85px">`);
+            addCell(`<input type="text" value="${escapeHtml(emp.empCode)}" style="width:95px">`);
+            addCell(`<input type="text" value="${escapeHtml(emp.name)}" style="width:75px">`);
+            addCell(`<input type="number" value="${emp.month}" step="1" min="1" max="12" style="width:65px" oninput="if(this.value<1) this.value=1; if(this.value>12) this.value=12;">`);
+            addCell(`<input type="number" value="${emp.monthSalary.toFixed(2)}" step="100" style="width:105px">`);
+            addCell(`<input type="number" value="${emp.monthSocialInsurance.toFixed(2)}" step="10" style="width:90px">`);
+            
+            const childDisabled = !emp.hasChildEdu ? 'disabled' : '';
+            addCell(`<input type="checkbox" class="check-input child-check" data-idx="${idx}" ${emp.hasChildEdu ? 'checked' : ''}>`);
+            addCell(`<input type="number" class="child-count-input" data-idx="${idx}" value="${emp.childCount}" min="0" step="1" style="width:60px" ${childDisabled}>`);
+            
+            addCell(`<input type="checkbox" class="check-input support-check" data-idx="${idx}" ${emp.hasSupportElder ? 'checked' : ''}>`);
+            const onlyDisabled = !emp.hasSupportElder ? 'disabled' : '';
+            addCell(`<input type="checkbox" class="check-input only-check" data-idx="${idx}" ${emp.isOnlyChild ? 'checked' : ''} ${onlyDisabled}>`);
+            
+            addCell(`<input type="checkbox" class="check-input loan-check" data-idx="${idx}" ${emp.hasHousingLoan ? 'checked' : ''}>`);
+            addCell(`<input type="checkbox" class="check-input rent-check" data-idx="${idx}" ${emp.hasHousingRent ? 'checked' : ''}>`);
+            
+            addCell(`<input type="checkbox" class="check-input" ${emp.hasDegreeEdu ? 'checked' : ''}>`);
+            addCell(`<input type="checkbox" class="check-input" ${emp.hasCertificateEdu ? 'checked' : ''}>`);
+            
+            addCell(`<input type="number" value="${emp.otherDeduction.toFixed(2)}" step="10" style="width:90px">`);
+            addCell(`<span class="badge-tax">${emp.specialDeductionMonth.toFixed(2)}</span>`);
+            addCell(`<span class="badge-tax">${emp.monthlyQuickTax.toFixed(2)}</span>`);
+            addCell(`<input type="number" class="accum-income" value="${emp.accumulatedIncome.toFixed(2)}" step="500" style="width:105px">`);
+            addCell(`<input type="number" class="accum-social" value="${emp.accumulatedSocial.toFixed(2)}" step="100" style="width:95px">`);
+            addCell(`<input type="number" class="accum-special" value="${emp.accumulatedSpecial.toFixed(2)}" step="100" style="width:105px">`);
+            addCell(`<input type="number" class="accum-taxpaid" value="${emp.accumulatedTaxPaid.toFixed(2)}" step="10" style="width:95px">`);
+            addCell(`<span class="badge-tax" style="background:#e0f0e8;">${emp.currentMonthTaxFinal.toFixed(2)}</span>`);
+            const delTd = tr.insertCell();
+            delTd.innerHTML = `<span class="action-icons" onclick="deleteRow(${idx})">🗑️ 删除</span>`;
+        });
+        attachAllEvents();
+    }
+    
+    function attachAllEvents() {
+        const tbody = document.getElementById('tableBody');
+        // 所有输入框绑定回车/失焦
+        const inputs = tbody.querySelectorAll('input');
+        inputs.forEach(input => {
+            input.removeEventListener('keydown', handleInputKeydown);
+            input.removeEventListener('blur', handleInputBlur);
+            input.addEventListener('keydown', handleInputKeydown);
+            input.addEventListener('blur', handleInputBlur);
+        });
+        
+        // 子女教育联动（复选框即时生效）
+        const childChecks = tbody.querySelectorAll('.child-check');
+        childChecks.forEach(chk => {
+            chk.removeEventListener('change', handleChildCheckChange);
+            chk.addEventListener('change', handleChildCheckChange);
+        });
+        // 赡养老人联动
+        const supportChecks = tbody.querySelectorAll('.support-check');
+        supportChecks.forEach(chk => {
+            chk.removeEventListener('change', handleSupportCheckChange);
+            chk.addEventListener('change', handleSupportCheckChange);
+        });
+        // 居住互斥（复选框即时生效）
+        const loanChecks = tbody.querySelectorAll('.loan-check');
+        const rentChecks = tbody.querySelectorAll('.rent-check');
+        loanChecks.forEach((chk, i) => {
+            chk.removeEventListener('change', (e) => handleHousingChange(e, i, 'loan'));
+            chk.addEventListener('change', (e) => handleHousingChange(e, i, 'loan'));
+        });
+        rentChecks.forEach((chk, i) => {
+            chk.removeEventListener('change', (e) => handleHousingChange(e, i, 'rent'));
+            chk.addEventListener('change', (e) => handleHousingChange(e, i, 'rent'));
+        });
+        
+        // 月份输入框添加额外校验
+        const monthInputs = tbody.querySelectorAll('input[type="number"][min="1"][max="12"]');
+        monthInputs.forEach(inp => {
+            inp.removeEventListener('change', validateMonth);
+            inp.addEventListener('change', validateMonth);
+        });
+    }
+    
+    function validateMonth(e) {
+        let val = parseFloat(e.target.value);
+        if (isNaN(val)) val = 1;
+        val = Math.min(12, Math.max(1, val));
+        e.target.value = val;
+        // 触发同步
+        syncDataFromTable();
+    }
+    
+    function handleInputKeydown(e) { if (e.key === 'Enter') { e.preventDefault(); e.target.blur(); } }
+    let blurTimer = null;
+    function handleInputBlur(e) {
+        if (blurTimer) clearTimeout(blurTimer);
+        blurTimer = setTimeout(() => { syncDataFromTable(); }, 50);
+    }
+    
+    function handleChildCheckChange(e) {
+        const chk = e.target;
+        const tr = chk.closest('tr');
+        const idx = parseInt(tr.getAttribute('data-idx'));
+        const emp = employeesData[idx];
+        emp.hasChildEdu = chk.checked;
+        const countInput = tr.querySelector('.child-count-input');
+        if (countInput) {
+            if (emp.hasChildEdu) {
+                countInput.disabled = false;
+            } else {
+                countInput.disabled = true;
+                countInput.value = 0;
+                emp.childCount = 0;
+            }
+        }
+        calculateTaxForEmployee(emp);
+        renderTableBody();
+    }
+    
+    function handleSupportCheckChange(e) {
+        const chk = e.target;
+        const tr = chk.closest('tr');
+        const idx = parseInt(tr.getAttribute('data-idx'));
+        const emp = employeesData[idx];
+        emp.hasSupportElder = chk.checked;
+        const onlyCheck = tr.querySelector('.only-check');
+        if (onlyCheck) {
+            if (emp.hasSupportElder) {
+                onlyCheck.disabled = false;
+            } else {
+                onlyCheck.disabled = true;
+                onlyCheck.checked = false;
+                emp.isOnlyChild = false;
+            }
+        }
+        calculateTaxForEmployee(emp);
+        renderTableBody();
+    }
+    
+    function handleHousingChange(e, rowIdx, type) {
+        const tr = document.querySelector(`tr[data-idx="${rowIdx}"]`);
+        if (!tr) return;
+        const loanCheck = tr.querySelector('.loan-check');
+        const rentCheck = tr.querySelector('.rent-check');
+        const emp = employeesData[rowIdx];
+        if (type === 'loan') {
+            if (loanCheck.checked) {
+                if (rentCheck.checked) rentCheck.checked = false;
+                emp.hasHousingLoan = true;
+                emp.hasHousingRent = false;
+            } else {
+                emp.hasHousingLoan = false;
+            }
+        } else {
+            if (rentCheck.checked) {
+                if (loanCheck.checked) loanCheck.checked = false;
+                emp.hasHousingRent = true;
+                emp.hasHousingLoan = false;
+            } else {
+                emp.hasHousingRent = false;
+            }
+        }
+        calculateTaxForEmployee(emp);
+        renderTableBody();
+    }
+    
+    window.deleteRow = function(idx) {
+        if (confirm('确认删除该员工记录吗？')) {
+            employeesData.splice(idx, 1);
+            employeesData.forEach((emp, newIdx) => { emp.serialNo = (newIdx+1).toString(); });
+            renderFullTable();
+        }
+    };
+    
+    function renderFullTable() { renderHeader(); renderTableBody(); }
+    function escapeHtml(str) { if (!str) return ''; return String(str).replace(/[&<>]/g, m => m==='&'?'&amp;':m==='<'?'&lt;':'&gt;'); }
+    
+    // 示例数据
+    function initSampleData() {
+        const emp1 = getDefaultEmployee(1);
+        emp1.department = '财务部'; emp1.empCode = 'A000001'; emp1.name = '吉祥'; emp1.month = 1;
+        emp1.monthSalary = 15000; emp1.monthSocialInsurance = 523.53;
+        emp1.hasChildEdu = true; emp1.childCount = 2;
+        emp1.hasSupportElder = true; emp1.isOnlyChild = true;
+        emp1.hasHousingLoan = true;
+        emp1.hasDegreeEdu = true;
+        calculateTaxForEmployee(emp1);
+        
+        const emp2 = getDefaultEmployee(2);
+        emp2.department = '运营部'; emp2.empCode = 'A000002'; emp2.name = '富贵'; emp2.month = 5;
+        emp2.monthSalary = 25000; emp2.monthSocialInsurance = 0;
+        emp2.hasSupportElder = true; emp2.isOnlyChild = false;
+        emp2.hasHousingRent = true;
+        emp2.hasCertificateEdu = true;
+        emp2.accumulatedIncome = 80000;
+        emp2.accumulatedSocial = 2000;
+        emp2.accumulatedSpecial = 4000;
+        emp2.accumulatedTaxPaid = 1800;
+        calculateTaxForEmployee(emp2);
+        
+        employeesData = [emp1, emp2];
+        renderFullTable();
+    }
+    
+    // 下载模板
+    function downloadTemplate() {
+        const headerRow1 = ['序号','公司','部门','员工工号','姓名','月份','本月税前工资','本月社保',
+            '子女教育（月）','','赡养老人（月）','','居住（月）','','继续教育（月）','',
+            '其他合法扣除（月）','专项附加合计(月)','速算个人所得税(月)','本年以前月份累计','','','','本月应缴个人所得税(财)'];
+        const headerRow2 = ['','','','','','','','','满足子女教育','子女数量',
+            '有赡养老人','独生子女','住房贷款利息','杭州住房租金',
+            '继续教育学位(400/月)','证书(3600/年)','','','','累计税前工资','累计社保','累计专项附加扣除','累计已缴税款',''];
+        const exampleRow1 = ['1','','财务部','A000001','吉祥','1','15000','523.53','√','2','√','√','√','','√','','0','','','','','','',''];
+        const exampleRow2 = ['2','','运营部','A000002','富贵','5','25000','','','','√','','','√','','√','0','','','80000','2000','4000','1800',''];
+        const sheetData = [headerRow1, headerRow2, exampleRow1, exampleRow2];
+        const ws = XLSX.utils.aoa_to_sheet(sheetData);
+        ws['!cols'] = [{wch:6},{wch:8},{wch:8},{wch:12},{wch:8},{wch:6},{wch:12},{wch:10},{wch:10},{wch:6},{wch:10},{wch:8},{wch:10},{wch:10},{wch:12},{wch:12},{wch:10},{wch:12},{wch:12},{wch:12},{wch:12},{wch:12},{wch:10},{wch:12}];
+        const wb = XLSX.utils.book_new();
+        XLSX.utils.book_append_sheet(wb, ws, '个税计算模板');
+        XLSX.writeFile(wb, '杭州城财会赢_个税模板.xlsx');
+    }
+    
+    // 上传解析
+    function handleUpload(file) {
+        const reader = new FileReader();
+        reader.onload = function(e) {
+            const data = new Uint8Array(e.target.result);
+            const workbook = XLSX.read(data, { type: 'array' });
+            const firstSheet = workbook.Sheets[workbook.SheetNames[0]];
+            const rows = XLSX.utils.sheet_to_json(firstSheet, { header: 1, defval: '' });
+            if (!rows || rows.length < 3) { alert('表格至少包含表头和数据行'); return; }
+            const headerRow = rows[1];
+            const colMap = {};
+            headerRow.forEach((title, idx) => { if(title) colMap[title.toString().trim()] = idx; });
+            const newEmployees = [];
+            for (let i=2; i<rows.length; i++) {
+                const r = rows[i];
+                if (!r[colMap['姓名']] && !r[colMap['员工工号']]) continue;
+                const emp = getDefaultEmployee(i-1);
+                emp.serialNo = r[colMap['序号']] || (i-1);
+                emp.company = r[colMap['公司']] || '';
+                emp.department = r[colMap['部门']] || '';
+                emp.empCode = r[colMap['员工工号']] || '';
+                emp.name = r[colMap['姓名']] || '';
+                let monthVal = parseFloat(r[colMap['月份']]);
+                if (isNaN(monthVal)) monthVal = 1;
+                monthVal = Math.min(12, Math.max(1, monthVal));
+                emp.month = monthVal;
+                emp.monthSalary = toTwoDecimals(parseFloat(r[colMap['本月税前工资']]) || 0);
+                emp.monthSocialInsurance = toTwoDecimals(parseFloat(r[colMap['本月社保']]) || 0);
+                emp.hasChildEdu = (r[colMap['满足子女教育']] === '√');
+                emp.childCount = parseInt(r[colMap['子女数量']]) || 0;
+                emp.hasSupportElder = (r[colMap['有赡养老人']] === '√');
+                emp.isOnlyChild = (r[colMap['独生子女']] === '√');
+                emp.hasHousingLoan = (r[colMap['住房贷款利息']] === '√');
+                emp.hasHousingRent = (r[colMap['杭州住房租金']] === '√');
+                emp.hasDegreeEdu = (r[colMap['继续教育学位(400/月)']] === '√');
+                emp.hasCertificateEdu = (r[colMap['证书(3600/年)']] === '√');
+                emp.otherDeduction = toTwoDecimals(parseFloat(r[colMap['其他合法扣除（月）']]) || 0);
+                emp.accumulatedIncome = toTwoDecimals(parseFloat(r[colMap['累计税前工资']]) || 0);
+                emp.accumulatedSocial = toTwoDecimals(parseFloat(r[colMap['累计社保']]) || 0);
+                emp.accumulatedSpecial = toTwoDecimals(parseFloat(r[colMap['累计专项附加扣除']]) || 0);
+                emp.accumulatedTaxPaid = toTwoDecimals(parseFloat(r[colMap['累计已缴税款']]) || 0);
+                calculateTaxForEmployee(emp);
+                newEmployees.push(emp);
+            }
+            if (newEmployees.length) employeesData = newEmployees;
+            else alert('未能解析有效数据，请确保表头与模板一致');
+            renderFullTable();
+        };
+        reader.readAsArrayBuffer(file);
+    }
+    
+    // 导出结果
+    function exportResult() {
+        const headerRow1 = ['序号','公司','部门','员工工号','姓名','月份','本月税前工资','本月社保',
+            '子女教育（月）','','赡养老人（月）','','居住（月）','','继续教育（月）','',
+            '其他合法扣除（月）','专项附加合计(月)','速算个人所得税(月)','本年以前月份累计','','','','本月应缴个人所得税(财)'];
+        const headerRow2 = ['','','','','','','','','满足子女教育','子女数量',
+            '有赡养老人','独生子女','住房贷款利息','杭州住房租金',
+            '继续教育学位(400/月)','证书(3600/年)','','','','累计税前工资','累计社保','累计专项附加扣除','累计已缴税款',''];
+        const rowsData = [headerRow1, headerRow2];
+        employeesData.forEach(emp => {
+            rowsData.push([
+                emp.serialNo, emp.company, emp.department, emp.empCode, emp.name, emp.month, emp.monthSalary.toFixed(2), emp.monthSocialInsurance.toFixed(2),
+                emp.hasChildEdu ? '√' : '', emp.childCount,
+                emp.hasSupportElder ? '√' : '', emp.isOnlyChild ? '√' : '',
+                emp.hasHousingLoan ? '√' : '', emp.hasHousingRent ? '√' : '',
+                emp.hasDegreeEdu ? '√' : '', emp.hasCertificateEdu ? '√' : '',
+                emp.otherDeduction.toFixed(2), emp.specialDeductionMonth.toFixed(2), emp.monthlyQuickTax.toFixed(2),
+                emp.accumulatedIncome.toFixed(2), emp.accumulatedSocial.toFixed(2), emp.accumulatedSpecial.toFixed(2), emp.accumulatedTaxPaid.toFixed(2),
+                emp.currentMonthTaxFinal.toFixed(2)
+            ]);
+        });
+        const ws = XLSX.utils.aoa_to_sheet(rowsData);
+        ws['!cols'] = [{wch:6},{wch:8},{wch:8},{wch:12},{wch:8},{wch:6},{wch:12},{wch:10},{wch:10},{wch:6},{wch:10},{wch:8},{wch:10},{wch:10},{wch:12},{wch:12},{wch:10},{wch:12},{wch:12},{wch:12},{wch:12},{wch:12},{wch:10},{wch:12}];
+        const wb = XLSX.utils.book_new();
+        XLSX.utils.book_append_sheet(wb, ws, '个税计算结果');
+        XLSX.writeFile(wb, '个税计算结果_财会赢.xlsx');
+    }
+    
+    document.getElementById('downloadTemplateBtn').addEventListener('click', downloadTemplate);
+    document.getElementById('uploadExcel').addEventListener('change', (e) => {
+        if (e.target.files.length) handleUpload(e.target.files[0]);
+        e.target.value = '';
+    });
+    document.getElementById('exportResultBtn').addEventListener('click', exportResult);
+    document.getElementById('addNewRowBtn').addEventListener('click', () => {
+        const newEmp = getDefaultEmployee(employeesData.length + 1);
+        calculateTaxForEmployee(newEmp);
+        employeesData.push(newEmp);
+        renderFullTable();
+    });
+    
+    initSampleData();
+</script>
+</body>
+</html>
